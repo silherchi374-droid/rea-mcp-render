@@ -1,0 +1,10 @@
+node_modules
+uploads
+tests
+.git
+.gitignore
+.dockerignore
+README.md
+VERIFICATION.md
+render.yaml
+*.log
