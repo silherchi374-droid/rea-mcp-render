@@ -20,3 +20,9 @@ services:
         sync: false
       - key: NODE_ENV
         value: production
+      - key: REA_MCP_TOOL_FAMILIES
+        # Scope REA to the Android tool families only (32 tools instead of
+        # 263). Groq/OpenRouter cap the tool list at 128 per request, so the
+        # full catalog fails with HTTP 400 'tools: maximum number of items
+        # is 128'. Verified locally with `rea mcp doctor`: 32 tools, healthy.
+        value: android,apktool,session
