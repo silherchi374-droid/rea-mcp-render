@@ -1,0 +1,22 @@
+# Render Blueprint — REA MCP server (free tier, no card).
+# Deploy: push this repo to GitHub, then in Render: New > Blueprint,
+# pick the repo. Set REA_SECRET in the dashboard before the first deploy.
+services:
+  - type: web
+    name: rea-mcp-server
+    region: frankfurt
+    env: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    branch: main
+    autoDeploy: true
+    healthCheckPath: /healthz
+    envVars:
+      - key: REA_SECRET
+        # Never put the real secret in this file. sync:false means Render
+        # does NOT manage this variable: set a long random value in the
+        # Render dashboard (Environment tab). Without it the container
+        # refuses to start, so REA is never exposed openly.
+        sync: false
+      - key: NODE_ENV
+        value: production
