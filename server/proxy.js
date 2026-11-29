@@ -13,6 +13,9 @@
  *  - Serves GET /healthz (Render health check) and an upload endpoint
  *    POST|GET /<REA_SECRET>/upload so files (APKs, ...) can be sent to the
  *    server for analysis, because REA on the cloud cannot see the phone.
+ *  - Serves GET /<REA_SECRET>/download/<filename> so uploaded files can
+ *    be fetched back (e.g. by Muse's VM for local analysis). Same secret,
+ *    no directory listing; filenames with '/' or '..' are rejected.
  *
  * Environment:
  *  PORT               Render-assigned public port (default 3000 locally)
@@ -371,6 +374,50 @@ function handleUpload(req, res, secret) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Download endpoint: GET /<secret>/download/<filename>               */
+/* ------------------------------------------------------------------ */
+
+function handleDownload(req, res, rawName) {
+  if (req.method !== 'GET') {
+    res.writeHead(405, { 'content-type': 'text/plain' });
+    res.end('method not allowed');
+    return;
+  }
+
+  // Decode first (so %2F / %2E%2E tricks are caught), then reject any
+  // name that is not a single plain filename. Belt and braces: basename
+  // plus a resolved-path prefix check so nothing can escape UPLOAD_DIR.
+  // No directory listing: this route never lists files.
+  let name;
+  try {
+    name = decodeURIComponent(rawName);
+  } catch (_) {
+    return notFound(res);
+  }
+  if (!name || name.includes('/') || name.includes('\\') || name.includes('..')) {
+    return notFound(res);
+  }
+  const safe = path.basename(name);
+  const uploadRoot = path.resolve(UPLOAD_DIR);
+  const full = path.resolve(uploadRoot, safe);
+  if (!full.startsWith(uploadRoot + path.sep)) return notFound(res);
+
+  fs.stat(full, (err, st) => {
+    if (err || !st.isFile()) return notFound(res);
+    res.writeHead(200, {
+      'content-type': 'application/octet-stream',
+      'content-length': st.size,
+      'content-disposition': `attachment; filename="${safe.replace(/"/g, '')}"`,
+    });
+    const stream = fs.createReadStream(full);
+    stream.on('error', () => {
+      if (!res.writableEnded) res.destroy();
+    });
+    stream.pipe(res);
+  });
+}
+
+/* ------------------------------------------------------------------ */
 /* HTTP server                                                         */
 /* ------------------------------------------------------------------ */
 
@@ -387,7 +434,13 @@ const server = http.createServer((req, res) => {
     return json(res, 200, { ok: true });
   }
 
-  // Secret-gated routes: /<secret>/mcp and /<secret>/upload only.
+  // Secret-gated routes: /<secret>/mcp, /<secret>/upload and
+  // /<secret>/download/<filename>. Anything else (or a wrong secret) is 404.
+  const dl = pathname.match(/^\/([^/]+)\/download\/(.+)$/);
+  if (dl) {
+    if (!secretsEqual(dl[1], SECRET)) return notFound(res); // 404, do not reveal the endpoint
+    return handleDownload(req, res, dl[2]);
+  }
   const m = pathname.match(/^\/([^/]+)\/(mcp|upload)$/);
   if (!m) return notFound(res);
   if (!secretsEqual(m[1], SECRET)) return notFound(res); // 404, do not reveal the endpoint
@@ -424,5 +477,5 @@ fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 startRea();
 server.listen(PORT, '0.0.0.0', () => {
   log(`proxy listening on 0.0.0.0:${PORT} (public) -> REA on 127.0.0.1:${INTERNAL_PORT}`);
-  log(`MCP endpoint: /<secret>/mcp | upload page: /<secret>/upload | health: /healthz`);
+  log(`MCP endpoint: /<secret>/mcp | upload page: /<secret>/upload | download: /<secret>/download/<file> | health: /healthz`);
 });
