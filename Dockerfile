@@ -1,7 +1,7 @@
 # REA MCP server on Render's free tier.
 # Node 24 (REA requires Node ^22.23.4 || ^24.22.1 || >=26.12.1),
 # full JDK 17 (REA Android analysis needs a JDK, not just a JRE),
-# JADX headless MCP 0.8.0 + Apktool 3.0.3 for APK analysis.
+# JADX headless MCP 0.7.1 + Apktool 3.0.3 for APK analysis.
 # See README.md and VERIFICATION.md for the sources of every pinned version.
 
 FROM node:24-bookworm-slim
@@ -23,11 +23,14 @@ RUN apt-get update \
 
 # ---- JADX headless MCP engine (REA Android guide, pinned SHA-256) ----
 # https://github.com/morluto/rea/blob/main/docs/guides/android/android-analysis.md
-ENV REA_JADX_MCP_JAR=/opt/rea-android/jadx-headless-mcp-0.8.0-all.jar
+# DO NOT "upgrade" to 0.8.0: REA 6.10.1 hard-rejects it
+# ("Expected engine 0.7.1; JAR reported 0.8.0"). 0.7.1 is the version
+# REA 6.10.1 accepts (verified locally 2026-11-29).
+ENV REA_JADX_MCP_JAR=/opt/rea-android/jadx-headless-mcp-0.7.1-all.jar
 RUN mkdir -p /opt/rea-android \
-  && curl -fL -o /opt/rea-android/jadx-headless-mcp-0.8.0-all.jar \
-       https://github.com/1013503897/jadx-headless-mcp/releases/download/v0.8.0/jadx-headless-mcp-0.8.0-all.jar \
-  && echo '4b9a01c23845c123c217840182d2b5f2c26a7ca20dec3d08810b310fc80a2372  /opt/rea-android/jadx-headless-mcp-0.8.0-all.jar' | sha256sum -c -
+  && curl -fL -o /opt/rea-android/jadx-headless-mcp-0.7.1-all.jar \
+       https://github.com/1013503897/jadx-headless-mcp/releases/download/v0.7.1/jadx-headless-mcp-0.7.1-all.jar \
+  && echo '6e5eacf500b64292bfb73c49797c1958f6ee44646e43e868039ae7feb573ff75  /opt/rea-android/jadx-headless-mcp-0.7.1-all.jar' | sha256sum -c -
 
 # ---- Apktool 3.0.3 (Android resource decoding, pinned SHA-256) ----
 # https://apktool.org/blog/apktool-3.0.3
